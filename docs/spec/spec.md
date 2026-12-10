@@ -90,6 +90,10 @@ An optional `endpoint` field (`aws:EndpointConfig`) selects FIPS/dualstack varia
 
 The `sns:Client` uses an `http:Client` as its underlying implementation. You can configure this `http:Client` by providing the additional HTTP fields of `sns:ConnectionConfig` during the `sns:Client` initialization.
 
+The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` fields also apply to the credential provider (`auth:CredentialProvider` of `ballerinax/aws.auth`), which makes its own HTTP calls to STS (assume-role, web identity), IAM Identity Center (SSO) and the container and instance profile endpoints. The connector maps them to an `aws:ClientConfig` (`ballerinax/aws` 1.2.0) field by field: `proxy` (`host`, `port`, `userName`, `password`), `secureSocket` (`enable`, `cert`, `key`, `verifyHostName`), `timeout`, `retryConfig` (`count`, `interval`, `maxWaitInterval`, `statusCodes`) and `poolConfig` (`maxActiveConnections`, `waitTime`, `minEvictableIdleTime`). `secureSocket.protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout` and `retryConfig.backOffFactor` apply only to the `http:Client`. A `timeout`, pool `waitTime` or `minEvictableIdleTime` below 0.001 seconds, an unlimited pool (`maxActiveConnections` of 0 or less) and a retry `interval` or `maxWaitInterval` of `0` are not passed on, so the provider keeps its defaults. The provider validates the values at initialization and `init` returns its error, for example for a `retryConfig.count` above 100 or an invalid proxy port. Setting `secureSocket.enable` or `secureSocket.verifyHostName` to `false` logs a warning once per client and turns off certificate checks for the credential calls as well. Credentials that the AWS SDK discovers itself (environment variables, profile files) do not use these settings.
+
+This version requires Ballerina Swan Lake Update 13 (2201.13.0) or later.
+
 #### 2.2 Closing the client
 
 The `close()` method releases the resources held by the underlying credential provider, such as background credential-refresh threads and any HTTP connections opened for STS or SSO. Call it when the client is no longer needed.

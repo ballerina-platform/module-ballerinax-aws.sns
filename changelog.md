@@ -28,13 +28,20 @@ It contains breaking changes. See the "Migrating from 3.x" section below.
 - Temporary credentials (STS assume-role, SSO, container and instance profiles) are now refreshed
   transparently by the credential provider, instead of the connector holding a single set of keys
   resolved at initialization time.
-- The package now requires Ballerina distribution `2201.12.0` (was `2201.11.0`).
+- The package now requires Ballerina distribution `2201.13.0`, Swan Lake Update 13 (was `2201.11.0`), and
+  `ballerinax/aws` 1.2.0.
+- The package now bundles `commons-codec` 1.17.1, which the Apache HTTP client of the credential provider needs for
+  proxy basic authentication, so it is now a `java21` platform package (it was platform-independent).
 
 ### Removed
 - **[Breaking]** The `ConnectionConfig.accessKeyId`, `ConnectionConfig.secretAccessKey` and
   `ConnectionConfig.securityToken` fields have been removed in favour of `ConnectionConfig.auth`.
 
 ### Added
+- The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` settings of `ConnectionConfig` now also apply
+  to the credential provider's own HTTP calls (STS, SSO and the container and instance profile endpoints), mapped to
+  `aws:ClientConfig`. The `secureSocket` fields `protocol`, `certValidation`, `ciphers`, `shareSession`,
+  `handshakeTimeout` and `sessionTimeout`, and `retryConfig.backOffFactor`, apply only to the connector's `http:Client`.
 - Support for six additional AWS credential sources, available through `auth:AuthConfig`:
   - `auth:ProfileAuthConfig` — credentials read from a named profile in the shared credentials file.
   - `auth:AssumeRoleConfig` — temporary credentials obtained by assuming an IAM role via AWS STS.
