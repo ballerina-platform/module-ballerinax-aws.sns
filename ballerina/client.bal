@@ -52,7 +52,7 @@ public isolated client class Client {
         }
 
         self.amazonSNSClient = check new (baseURL, httpClientConfig);
-        self.credentialProvider = check new (config.auth);
+        self.credentialProvider = check new (config.auth, toAwsClientConfig(config));
     }
 
     # Creates a topic to which notifications can be published. This action is idempotent, so if the requester already 

@@ -28,3 +28,7 @@ export AWS_ACCOUNT_ID="<aws-account-id>"
 export ADM_CLIENT_ID="<adm-client-id>" #used for platform application tests
 export ADM_CLIENT_SECRET="<adm-client-secret>" #used for platform application tests
 ```
+
+### Running only the tests that need no AWS account
+
+The tests of the `client-settings` group need no AWS account. Set `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` and `REGION` to dummy values (anything that does not start with `AKIA` or `ASIA`, which skips the AWS setup of the suite) and run `bal test --groups client-settings`.
