@@ -117,7 +117,7 @@ sns:Client amazonSNSClient = check new ({
 
 The `secureSocket` fields `enable`, `cert`, `key` and `verifyHostName`, the `retryConfig` fields `count`, `interval`, `maxWaitInterval` and `statusCodes`, and the `poolConfig` fields `maxActiveConnections`, `waitTime` and `minEvictableIdleTime` carry over. `secureSocket.protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout` and `retryConfig.backOffFactor` apply only to the connector's HTTP client, and so do all other HTTP fields. Only non-default values are passed on: a `timeout` of 30, the default pool `waitTime` and `minEvictableIdleTime`, a timeout, wait time or idle time below 0.001 seconds, an unlimited pool and a retry `interval` or `maxWaitInterval` of `0` are left unset, so the credential provider keeps its defaults. A `retryConfig.count` above 100 is lowered to 100 for the provider, a negative `count` drops its retry settings, and a `maxWaitInterval` below the `interval` is raised to it. An invalid proxy port or a missing certificate file still fails the initialization.
 
-Setting `secureSocket.enable` or `secureSocket.verifyHostName` to `false` turns off certificate checks for the service and for the credential calls alike, and logs a warning. Use it only for local development and testing. Credentials resolved by the AWS SDK itself (environment variables, profile files) do not use these settings.
+Setting `secureSocket.enable` to `false` turns off all certificate checks, and setting `secureSocket.verifyHostName` to `false` skips only the host name check (the certificate must still be trusted). Either applies to the service and to the credential calls alike, and logs a warning. Use them only for local development and testing.
 
 ## Examples
 
