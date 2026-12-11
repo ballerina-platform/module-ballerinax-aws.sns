@@ -100,7 +100,7 @@ sns:Client snsClient = check new ({
 
 ### Proxy, TLS, timeout, retry and pool settings
 
-The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` fields of `ConnectionConfig` apply to the connector's own HTTP client and also to the credential provider, which makes its own HTTP calls to STS (`auth:AssumeRoleConfig`, `auth:WebIdentityConfig`), IAM Identity Center (`auth:SsoAuthConfig`) and the container and instance profile endpoints. For example, behind a TLS-inspecting proxy:
+The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` fields of `ConnectionConfig` apply to the connector's own HTTP client. With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, they also apply to the credential provider, which makes its own HTTP calls to STS or IAM Identity Center. Other `auth` options, including `auth:DEFAULT_CREDENTIALS`, make no calls with these settings. For example, behind a TLS-inspecting proxy:
 
 ```ballerina
 sns:Client amazonSNSClient = check new ({
