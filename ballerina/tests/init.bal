@@ -57,7 +57,8 @@ configurable string testAwsAccountId = os:getEnv("AWS_ACCOUNT_ID");
 function resetEnvironment() returns error? {
     // The tests of the "client-settings" group need no AWS account: with dummy credentials the setup is skipped
     if !(accessKeyId.startsWith("AKIA") || accessKeyId.startsWith("ASIA")) {
-        log:printInfo("The credentials are not AWS access keys: skipping the setup of the AWS test environment");
+        log:printWarn("The AWS test setup was skipped because ACCESS_KEY_ID is not a real AWS access key (it does not "
+            + "start with AKIA or ASIA). Only tests that need no AWS account can pass in this run");
         return;
     }
     check deleteAllTopics();

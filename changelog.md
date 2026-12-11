@@ -3,6 +3,22 @@ This file contains all the notable changes done to the Ballerina AWS SNS package
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.1.0 - Unreleased
+
+### Added
+- The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` settings of `ConnectionConfig` now also apply
+  to the credential provider's own HTTP calls (STS, SSO and the container and instance profile endpoints), mapped to
+  `aws:ClientConfig`. Only values that differ from the connector's defaults are passed on, so a client without these
+  settings keeps the provider's defaults. The `secureSocket` fields `protocol`, `certValidation`, `ciphers`,
+  `shareSession`, `handshakeTimeout` and `sessionTimeout`, and `retryConfig.backOffFactor`, apply only to the
+  connector's `http:Client`. For the provider, a `retryConfig.count` above 100 is lowered to 100, a negative `count`
+  drops the retry settings, and a `maxWaitInterval` below the `interval` is raised to it.
+
+### Changed
+- The package now requires Ballerina Swan Lake Update 13 (`2201.13.0`) or later and `ballerinax/aws` 1.2.0.
+- The package now bundles `commons-codec` 1.17.1, which the Apache HTTP client of the credential provider needs for
+  proxy basic authentication, so it is now a `java21` platform package (it was platform-independent).
+
 ## Unreleased
 
 This release revamps the connector's authentication and region configuration to use the shared
@@ -28,20 +44,13 @@ It contains breaking changes. See the "Migrating from 3.x" section below.
 - Temporary credentials (STS assume-role, SSO, container and instance profiles) are now refreshed
   transparently by the credential provider, instead of the connector holding a single set of keys
   resolved at initialization time.
-- The package now requires Ballerina distribution `2201.13.0`, Swan Lake Update 13 (was `2201.11.0`), and
-  `ballerinax/aws` 1.2.0.
-- The package now bundles `commons-codec` 1.17.1, which the Apache HTTP client of the credential provider needs for
-  proxy basic authentication, so it is now a `java21` platform package (it was platform-independent).
+- The package now requires Ballerina distribution `2201.12.0` (was `2201.11.0`).
 
 ### Removed
 - **[Breaking]** The `ConnectionConfig.accessKeyId`, `ConnectionConfig.secretAccessKey` and
   `ConnectionConfig.securityToken` fields have been removed in favour of `ConnectionConfig.auth`.
 
 ### Added
-- The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` settings of `ConnectionConfig` now also apply
-  to the credential provider's own HTTP calls (STS, SSO and the container and instance profile endpoints), mapped to
-  `aws:ClientConfig`. The `secureSocket` fields `protocol`, `certValidation`, `ciphers`, `shareSession`,
-  `handshakeTimeout` and `sessionTimeout`, and `retryConfig.backOffFactor`, apply only to the connector's `http:Client`.
 - Support for six additional AWS credential sources, available through `auth:AuthConfig`:
   - `auth:ProfileAuthConfig` — credentials read from a named profile in the shared credentials file.
   - `auth:AssumeRoleConfig` — temporary credentials obtained by assuming an IAM role via AWS STS.

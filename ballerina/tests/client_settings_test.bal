@@ -65,8 +65,8 @@ isolated function assumeRoleAuthConfig(string stsEndpoint) returns auth:AssumeRo
 @test:Config {groups: [CLIENT_SETTINGS_GROUP]}
 isolated function testUnsetSettingsStayUnset() {
     aws:ClientConfig clientConfig = toAwsClientConfig({auth: staticAuthConfig()});
-    // Only the timeout, which has a default (30 seconds) in the connector, is carried over
-    test:assertEquals(clientConfig, <aws:ClientConfig>{timeout: 30d});
+    // The defaults of the connector (a timeout of 30 seconds) are not passed on: the provider keeps its own
+    test:assertEquals(clientConfig, <aws:ClientConfig>{});
     test:assertTrue(clientConfig?.proxy is ());
     test:assertTrue(clientConfig?.secureSocket is ());
     test:assertTrue(clientConfig?.retryConfig is ());
@@ -162,6 +162,11 @@ isolated function testTimeoutIsMapped() {
 }
 
 @test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testDefaultTimeoutIsNotPassedOn() {
+    test:assertTrue(toAwsClientConfig({auth: staticAuthConfig(), timeout: 30}).timeout is ());
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
 isolated function testTimeoutWithoutMeaningForProviderIsDropped() {
     // For http:Client, a timeout that is not positive means "no timeout". aws:ClientConfig rejects it
     test:assertTrue(toAwsClientConfig({auth: staticAuthConfig(), timeout: 0}).timeout is ());
@@ -203,10 +208,33 @@ isolated function testPoolConfigWithUnlimitedSizeLeavesSizeUnset() {
     http:PoolConfiguration poolConfig = {};
     aws:ClientConfig clientConfig = toAwsClientConfig({auth: staticAuthConfig(), poolConfig});
     aws:PoolConfig? awsPool = clientConfig?.poolConfig;
-    // The size of an http:Client pool is unlimited by default (-1), which the provider cannot express
-    test:assertTrue(awsPool is aws:PoolConfig && !awsPool.hasKey("maxActiveConnections"));
-    test:assertEquals(awsPool?.waitTime, poolConfig.waitTime);
-    test:assertEquals(awsPool?.minEvictableIdleTime, poolConfig.minEvictableIdleTime);
+    // The size of an http:Client pool is unlimited by default (-1), which the provider cannot express. The other
+    // defaults are not passed on either
+    test:assertEquals(awsPool, <aws:PoolConfig>{});
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testRetryCountAboveTheMaximumIsLowered() {
+    aws:ClientConfig clientConfig = toAwsClientConfig({auth: staticAuthConfig(), retryConfig: {count: 101}});
+    test:assertEquals(clientConfig?.retryConfig, <aws:RetryConfig>{count: 100});
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testNegativeRetryCountDropsTheRetryConfig() {
+    aws:ClientConfig clientConfig = toAwsClientConfig({
+        auth: staticAuthConfig(),
+        retryConfig: {count: -1, interval: 2, maxWaitInterval: 20}
+    });
+    test:assertTrue(clientConfig?.retryConfig is ());
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testMaxWaitIntervalBelowIntervalIsRaisedToTheInterval() {
+    aws:ClientConfig clientConfig = toAwsClientConfig({
+        auth: staticAuthConfig(),
+        retryConfig: {count: 1, interval: 5, maxWaitInterval: 1}
+    });
+    test:assertEquals(clientConfig?.retryConfig, <aws:RetryConfig>{count: 1, interval: 5d, maxWaitInterval: 5d});
 }
 
 @test:Config {groups: [CLIENT_SETTINGS_GROUP]}
@@ -218,7 +246,7 @@ isolated function testSettingsOfTheHttpClientOnlyAreNotCarriedOver() {
         circuitBreaker: {rollingWindow: {timeWindow: 10, bucketSize: 2}, failureThreshold: 0.5, resetTime: 5},
         compression: http:COMPRESSION_NEVER
     });
-    test:assertEquals(clientConfig, <aws:ClientConfig>{timeout: 30d});
+    test:assertEquals(clientConfig, <aws:ClientConfig>{});
 }
 
 // ---- the initialization of the client with the settings ----
@@ -237,19 +265,27 @@ isolated function testInitWithAssumeRoleAndAllSettings() returns error? {
     check snsClient.close();
 }
 
+function retryConfigsOutsideTheProviderLimits() returns map<[http:RetryConfig]> => {
+    "count above the maximum": [{count: 101}],
+    "negative count": [{count: -1}],
+    "max wait interval below the interval": [{count: 1, interval: 5, maxWaitInterval: 1}]
+};
+
+// http:Client accepts these values, so the credential provider must not make the init fail
+@test:Config {groups: [CLIENT_SETTINGS_GROUP], dataProvider: retryConfigsOutsideTheProviderLimits}
+isolated function testInitSucceedsWithRetryConfigsOutsideTheProviderLimits(http:RetryConfig retryConfig)
+        returns error? {
+    Client snsClient = check new ({auth: assumeRoleAuthConfig(DIRECT_STS_ENDPOINT), retryConfig});
+    check snsClient.close();
+}
+
 @test:Config {groups: [CLIENT_SETTINGS_GROUP]}
-isolated function testInitFailsWhenOnlyTheCredentialProviderRejectsASetting() {
-    // http:Client accepts 101 retries, aws:RetryConfig allows 0 to 100
-    Client|error snsClient = new ({
+isolated function testInitSucceedsWithCertAndDisabledValidation() returns error? {
+    Client snsClient = check new ({
         auth: assumeRoleAuthConfig(DIRECT_STS_ENDPOINT),
-        retryConfig: {count: 101}
+        secureSocket: {enable: false, cert: "tests/resources/private-ca.pem"}
     });
-    test:assertTrue(snsClient is error);
-    if snsClient is error {
-        error? cause = snsClient.cause();
-        string message = snsClient.message() + (cause is error ? " " + cause.message() : "");
-        test:assertTrue(message.includes("between 0 and 100"), message);
-    }
+    check snsClient.close();
 }
 
 @test:Config {groups: [CLIENT_SETTINGS_GROUP]}
