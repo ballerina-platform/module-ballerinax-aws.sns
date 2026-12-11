@@ -28,3 +28,7 @@ export AWS_ACCOUNT_ID="<aws-account-id>"
 export ADM_CLIENT_ID="<adm-client-id>" #used for platform application tests
 export ADM_CLIENT_SECRET="<adm-client-secret>" #used for platform application tests
 ```
+
+### Running only the tests that need no AWS account
+
+The tests of the `client-settings` group need no AWS account. Set `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` and `REGION` to dummy values (anything that does not start with `AKIA` or `ASIA`, which skips the AWS setup of the suite) and run `bal test --groups client-settings`. The package bundles `commons-codec` from `ballerina/lib`, which Gradle fills, so run `./gradlew build -x test` once in a fresh checkout before running `bal` directly. Skip the tests there: the full suite needs a real AWS account, and its setup deletes the existing topics, platform applications and subscriptions of the account in the configured region.
