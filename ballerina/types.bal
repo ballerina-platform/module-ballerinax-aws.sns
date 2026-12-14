@@ -580,6 +580,10 @@ public type ConnectionConfig record {|
     # Optional endpoint options: FIPS/dualstack variants, or a custom
     # endpoint override (e.g. LocalStack, VPC interface endpoints)
     aws:EndpointConfig endpoint?;
+    # Client settings for the STS and SSO calls of the credential provider, with `auth:AssumeRoleConfig`,
+    # `auth:WebIdentityConfig` or `auth:SsoAuthConfig`. When set, they are used as given instead of the settings
+    # translated from the HTTP fields below. Ignored for other `auth` options
+    aws:ClientConfig credentialProviderConfig?;
     # The HTTP version understood by the client
     http:HttpVersion httpVersion = http:HTTP_2_0;
     # Configurations related to HTTP/1.x protocol

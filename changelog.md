@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   connector's `http:Client`. For the provider, a `retryConfig.count` above 100 is lowered to 100, a `count` of 0 or
   below drops the retry settings, status codes outside 100 to 599 and a proxy `password` without a `userName` are not
   passed on, and a positive `maxWaitInterval` below the `interval` is raised to it.
+- Add `credentialProviderConfig` to `ConnectionConfig`: client settings for the STS and SSO calls of the credential provider, used as given instead of the settings translated from the HTTP fields when set
 
 ### Changed
 - With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, the STS and IAM Identity Center

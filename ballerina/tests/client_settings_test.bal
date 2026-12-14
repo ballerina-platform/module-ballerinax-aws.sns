@@ -410,3 +410,46 @@ isolated function testAssumeRoleCallFailsWithoutTheProxy() returns error? {
     test:assertTrue(result is auth:CredentialResolutionError);
     check snsClient.close();
 }
+
+// ---- credentialProviderConfig: the credential provider's own settings ----
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testCredentialProviderConfigProxyIsUsedForSts() returns error? {
+    // Only the credential provider gets the proxy
+    Client cpcClient = check new ({
+        auth: assumeRoleAuthConfig(UNRESOLVABLE_STS_ENDPOINT),
+        credentialProviderConfig: {proxy: {host: "localhost", port: MOCK_PROXY_AND_STS_PORT}}
+    });
+    auth:Credentials credentials = check cpcClient.credentialProvider.getCredentials();
+    test:assertEquals(credentials.accessKeyId, MOCK_ACCESS_KEY_ID);
+    check cpcClient.close();
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testCredentialProviderConfigReplacesTheConnectionSettings() returns error? {
+    // Used as given: the connection's proxy is not carried over, so the STS host cannot be reached
+    Client cpcClient = check new ({
+        auth: assumeRoleAuthConfig(UNRESOLVABLE_STS_ENDPOINT),
+        proxy: {host: "localhost", port: MOCK_PROXY_AND_STS_PORT},
+        credentialProviderConfig: {retryConfig: {count: 0}}
+    });
+    auth:Credentials|auth:CredentialResolutionError result = cpcClient.credentialProvider.getCredentials();
+    test:assertTrue(result is auth:CredentialResolutionError);
+    check cpcClient.close();
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testInvalidCredentialProviderConfigFailsAtInit() {
+    Client|error result = new ({
+        auth: assumeRoleAuthConfig(DIRECT_STS_ENDPOINT),
+        credentialProviderConfig: {timeout: 0}
+    });
+    test:assertTrue(result is error, "an invalid credentialProviderConfig must fail at init");
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testCredentialProviderConfigIsIgnoredForStaticCredentials() returns error? {
+    // Static credentials make no STS calls, so the override is not used (not even validated)
+    Client cpcClient = check new ({auth: staticAuthConfig(), credentialProviderConfig: {timeout: 0}});
+    check cpcClient.close();
+}

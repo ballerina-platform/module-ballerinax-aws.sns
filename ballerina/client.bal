@@ -53,7 +53,7 @@ public isolated client class Client {
 
         self.amazonSNSClient = check new (baseURL, httpClientConfig);
         self.credentialProvider = usesClientSettings(config.auth)
-            ? check new (config.auth, toAwsClientConfig(config))
+            ? check new (config.auth, config.credentialProviderConfig ?: toAwsClientConfig(config))
             : check new (config.auth);
     }
 
