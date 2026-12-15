@@ -120,7 +120,7 @@ The `secureSocket` fields `enable`, `cert`, `key` and `verifyHostName`, the `ret
 
 To give the credential provider other settings than the connector's HTTP client, set `credentialProviderConfig` (an `aws:ClientConfig`, with `ballerinax/aws` types such as `aws:ProxyConfig`). When it is set, the credential provider uses it as given instead of the settings above, with no field-by-field merge: a field left out gets the AWS SDK default, and `{}` means no proxy, TLS or other overrides. Use it when the STS or IAM Identity Center calls need another route, CA or timeout than SNS, for example STS through a VPC endpoint while SNS goes through a proxy. It is ignored for other `auth` options.
 
-Setting `secureSocket.enable` to `false` turns off all certificate checks, and setting `secureSocket.verifyHostName` to `false` skips only the host name check (the certificate must still be trusted). Either applies to the service and to the credential calls alike, and logs a warning. Use them only for local development and testing.
+Setting `secureSocket.enable` to `false` turns off all certificate checks, and setting `secureSocket.verifyHostName` to `false` skips only the host name check (the certificate must still be trusted). Either applies to the service and to the credential calls alike. Use them only for local development and testing.
 
 ## Examples
 

@@ -11,12 +11,3 @@ repository = "https://github.com/ballerina-platform/module-ballerinax-aws.sns"
 
 [build-options]
 observabilityIncluded = true
-
-[platform.java21]
-graalvmCompatible = true
-
-[[platform.java21.dependency]]
-groupId = "commons-codec"
-artifactId = "commons-codec"
-version = "@commons.codec.version@"
-path = "./lib/commons-codec-@commons.codec.version@.jar"
