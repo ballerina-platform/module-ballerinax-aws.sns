@@ -71,7 +71,8 @@ if (project.hasProperty('balGraalVMTest')) {
 
 // The tests run with observability on. tests/Config.toml is git-ignored, as it may hold AWS credentials, so the
 // build writes it from tests/resources/config-test.toml when it is missing. A Config.toml that is there already is
-// never overwritten, whoever wrote it, so settings and credentials added to it are kept.
+// never overwritten, so the settings and credentials in it are kept; when it has no [ballerina.observe] block, the
+// block is appended to it.
 tasks.register('copyTestConfig') {
     description = 'Copies the test configuration to tests/Config.toml, from which bal test reads it.'
     def source = file("${project.projectDir}/tests/resources/config-test.toml")
@@ -81,10 +82,10 @@ tasks.register('copyTestConfig') {
     doLast {
         if (!target.exists()) {
             target.text = source.text
-        } else if (target.text != source.text) {
-            logger.warn("tests/Config.toml differs from tests/resources/config-test.toml and is left as it is. " +
-                    "The observability tests need its [ballerina.observe] block; delete tests/Config.toml to " +
-                    "have the build write it again.")
+        } else if (!target.text.contains("[ballerina.observe]")) {
+            target.append(System.lineSeparator() + source.text)
+            logger.lifecycle("Added the [ballerina.observe] block of tests/resources/config-test.toml to " +
+                    "tests/Config.toml; the rest of the file is unchanged.")
         }
     }
 }

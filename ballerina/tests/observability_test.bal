@@ -574,6 +574,15 @@ function testBatchTraceContext() {
     test:assertEquals(batchTraceContext([{message: obsText(half + 1)}, {message: obsText(half)}], traceContext),
         {});
 
+    // A message whose own traceparent wins gets none either: with only the other one taking it, the batch fits
+    map<string> traceparentOnly = {"traceparent": OBS_TRACEPARENT};
+    map<MessageAttributeValue> own = {"traceparent": OBS_TRACEPARENT};
+    PublishBatchRequestEntry[] withOwn = [
+        {message: "x", attributes: own},
+        {message: obsText(MAX_MESSAGE_BYTES - 1 - 2 * traceparentBytes)}
+    ];
+    test:assertEquals(batchTraceContext(withOwn, traceparentOnly), traceparentOnly);
+
     // A JSON message gets no trace context, so it needs no room for one
     PublishBatchRequestEntry[] mixed = [{message: obsText(half)}, {message: {default: obsText(half)}}];
     test:assertEquals(batchTraceContext(mixed, traceContext), traceContext);

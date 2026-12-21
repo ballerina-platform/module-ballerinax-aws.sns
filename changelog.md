@@ -18,13 +18,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     `destination.template` tags, and `host`, the name of the machine the application runs on.
     `destination.template` is the topic name, `app/<platform>/<name>`, `endpoint/<platform>/<application>`
     or `phone_number`; a phone number never reaches a tag.
-  - `publish` and `publishBatch` spans carry `destination.name`, `event.id`, `event.size`, `event.key`
-    (message group), `event.position` (sequence number) and `event.batch_size`.
-  - A message published to a topic carries the W3C trace context (`traceparent`, `tracestate`, `baggage`) of
-    its publish span as message attributes, so subscribers can continue the trace. An attribute the application
-    set wins. Nothing is added to a message whose structure is JSON (a `MessageRecord`), as Amazon SNS does not
-    deliver its attributes, nor when the message would have more than ten attributes or a message or batch would
-    grow past the default 256 KiB limit.
+  - Every client call's span carries `server.address`, `server.port` and `destination.kind`, and
+    `destination.name` (the ARN) when the call names one; a phone number is never recorded. A `publish` span
+    adds `event.type`, `event.size`, `event.id` when Amazon SNS accepted the message, `event.key` when it has a
+    message group and `event.position` when it has a sequence number. A `publishBatch` span adds `event.type`
+    and `event.batch_size` instead.
+  - Only when tracing is enabled, a message published to a topic carries the W3C trace context (`traceparent`,
+    `tracestate`, `baggage`) of its publish span as message attributes, so subscribers can continue the trace.
+    An attribute the application set wins. Nothing is added to a message whose structure is JSON (a
+    `MessageRecord`), as Amazon SNS does not deliver its attributes, nor when the message would have more than
+    ten attributes or a message or batch would grow past the default 256 KiB limit.
 
 ## [4.0.1] - 2026-07-31
 

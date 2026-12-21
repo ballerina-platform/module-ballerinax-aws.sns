@@ -100,9 +100,13 @@ isolated function batchTraceContext(PublishBatchRequestEntry[] entries, map<stri
     int traced = 0;
     foreach PublishBatchRequestEntry entry in entries {
         Message message = entry.message;
-        batchBytes += attributesSize(entry.attributes) + (message is string ? messageSize(message)
+        map<MessageAttributeValue>? attributes = entry.attributes;
+        batchBytes += attributesSize(attributes) + (message is string ? messageSize(message)
             : messageSize(mapMessageRecordToJson(message).toJsonString()));
-        if message is string {
+        // Only the messages that can take the trace context need room for it: not a JSON one, not one whose own
+        // traceparent wins, and not one that has no attribute left
+        if message is string && (attributes is () || (!attributes.hasKey(TRACEPARENT)
+                && attributes.length() < MAX_MESSAGE_ATTRIBUTES)) {
             traced += 1;
         }
     }

@@ -16,6 +16,16 @@ admClientId = "<adm-client-id>" #used for platform application tests
 admClientSecret = "<adm-client-secret>" #used for platform application tests
 ```
 
+The tests also run with observability on, which needs this block in the same file (from `tests/resources/config-test.toml`). The Gradle build adds it to your `Config.toml` when it is missing and changes nothing else; add it yourself to run `bal test` without Gradle:
+
+```toml
+[ballerina.observe]
+metricsEnabled = true
+metricsReporter = "none"
+tracingEnabled = true
+tracingProvider = "mock"
+```
+
 ### Using Environment Variables
 
 Alternatively, you can set your authentication credentials as environment variables:
