@@ -595,6 +595,17 @@ function testBatchTraceContext() {
     ];
     test:assertEquals(batchTraceContext(withNine, traceContext), traceContext);
 
+    // The subject of a JSON message is not part of its body as sent, so it takes no room, and the record keeps it
+    MessageRecord withSubject = {default: "d", subject: obsText(1000)};
+    int jsonBytes = messageSize(mapMessageRecordToJson({default: "d"}).toJsonString());
+    int allTraceBytes = traceparentBytes + tracestateBytes;
+    PublishBatchRequestEntry[] subjectBatch = [
+        {message: withSubject},
+        {message: obsText(MAX_MESSAGE_BYTES - jsonBytes - allTraceBytes)}
+    ];
+    test:assertEquals(batchTraceContext(subjectBatch, traceContext), traceContext);
+    test:assertEquals(withSubject.subject, obsText(1000));
+
     // A JSON message gets no trace context, so it needs no room for one
     PublishBatchRequestEntry[] mixed = [{message: obsText(half)}, {message: {default: obsText(half)}}];
     test:assertEquals(batchTraceContext(mixed, traceContext), traceContext);

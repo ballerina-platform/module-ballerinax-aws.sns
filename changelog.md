@@ -23,8 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     adds `event.type`, `event.size`, `event.id` when Amazon SNS accepted the message, `event.key` when it has a
     message group and `event.position` when it has a sequence number. A `publishBatch` span adds `event.type`
     and `event.batch_size` instead.
-  - Only when tracing is enabled, a message published to a topic carries the W3C trace context (`traceparent`,
-    `tracestate`, `baggage`) of its publish span as message attributes, so subscribers can continue the trace.
+  - Only when tracing is enabled and the publish call is traced (its span has a `traceparent`), a message
+    published to a topic carries the W3C trace context (`traceparent`, `tracestate`, `baggage`) of that span as
+    message attributes, so subscribers can continue the trace.
     An attribute the application set wins. Nothing is added to a message whose structure is JSON (a
     `MessageRecord`), as Amazon SNS does not deliver its attributes, nor when the message would have more than
     ten attributes or a message or batch would grow past the default 256 KiB limit.

@@ -99,8 +99,19 @@ isolated function batchTraceContext(PublishBatchRequestEntry[] entries, map<stri
     int batchBytes = 0;
     foreach PublishBatchRequestEntry entry in entries {
         Message message = entry.message;
-        batchBytes += attributesSize(entry.attributes) + (message is string ? messageSize(message)
-            : messageSize(mapMessageRecordToJson(message).toJsonString()));
+        int bodyBytes;
+        if message is string {
+            bodyBytes = messageSize(message);
+        } else {
+            // Measured as sent: setPublishBatchEntries removes the subject before it serializes the body. A copy is
+            // measured, so the application's record is not changed here.
+            MessageRecord body = message.clone();
+            if body.hasKey("subject") {
+                _ = body.remove("subject");
+            }
+            bodyBytes = messageSize(mapMessageRecordToJson(body).toJsonString());
+        }
+        batchBytes += attributesSize(entry.attributes) + bodyBytes;
     }
     if batchBytes + batchInjectionBytes(entries, traceContext) <= MAX_MESSAGE_BYTES {
         return traceContext;

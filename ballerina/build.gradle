@@ -79,10 +79,13 @@ tasks.register('copyTestConfig') {
     def target = file("${project.projectDir}/tests/Config.toml")
     inputs.file(source)
     outputs.file(target)
+    // A [ballerina.observe] table header on a line of its own, in any form TOML allows: spaces around the parts,
+    // quoted keys and a trailing comment. A mention of it in a comment does not count.
+    def observeTable = ~/(?m)^\s*\[\s*(?:ballerina|"ballerina"|'ballerina')\s*\.\s*(?:observe|"observe"|'observe')\s*\]\s*(?:#.*)?$/
     doLast {
         if (!target.exists()) {
             target.text = source.text
-        } else if (!target.text.contains("[ballerina.observe]")) {
+        } else if (!(target.text =~ observeTable).find()) {
             target.append(System.lineSeparator() + source.text)
             logger.lifecycle("Added the [ballerina.observe] block of tests/resources/config-test.toml to " +
                     "tests/Config.toml; the rest of the file is unchanged.")
