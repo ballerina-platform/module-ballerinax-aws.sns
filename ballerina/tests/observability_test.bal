@@ -583,6 +583,18 @@ function testBatchTraceContext() {
     ];
     test:assertEquals(batchTraceContext(withOwn, traceparentOnly), traceparentOnly);
 
+    // A message with nine attributes takes traceparent only, so the batch needs room for one tracestate, not two
+    map<MessageAttributeValue> nine = {};
+    foreach int i in 1 ... 9 {
+        nine[string `key${i}`] = i;
+    }
+    int tracestateBytes = traceAttributeSize("tracestate", "vendor=value");
+    PublishBatchRequestEntry[] withNine = [
+        {message: "x", attributes: nine},
+        {message: obsText(MAX_MESSAGE_BYTES - 1 - attributesSize(nine) - 2 * traceparentBytes - tracestateBytes)}
+    ];
+    test:assertEquals(batchTraceContext(withNine, traceContext), traceContext);
+
     // A JSON message gets no trace context, so it needs no room for one
     PublishBatchRequestEntry[] mixed = [{message: obsText(half)}, {message: {default: obsText(half)}}];
     test:assertEquals(batchTraceContext(mixed, traceContext), traceContext);

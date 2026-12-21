@@ -97,32 +97,38 @@ isolated function batchTraceContext(PublishBatchRequestEntry[] entries, map<stri
         return traceContext;
     }
     int batchBytes = 0;
-    int traced = 0;
     foreach PublishBatchRequestEntry entry in entries {
         Message message = entry.message;
-        map<MessageAttributeValue>? attributes = entry.attributes;
-        batchBytes += attributesSize(attributes) + (message is string ? messageSize(message)
+        batchBytes += attributesSize(entry.attributes) + (message is string ? messageSize(message)
             : messageSize(mapMessageRecordToJson(message).toJsonString()));
-        // Only the messages that can take the trace context need room for it: not a JSON one, not one whose own
-        // traceparent wins, and not one that has no attribute left
-        if message is string && (attributes is () || (!attributes.hasKey(TRACEPARENT)
-                && attributes.length() < MAX_MESSAGE_ATTRIBUTES)) {
-            traced += 1;
-        }
     }
-    int allBytes = 0;
-    foreach [string, string] [key, value] in traceContext.entries() {
-        allBytes += traceAttributeSize(key, value);
-    }
-    if batchBytes + traced * allBytes <= MAX_MESSAGE_BYTES {
+    if batchBytes + batchInjectionBytes(entries, traceContext) <= MAX_MESSAGE_BYTES {
         return traceContext;
     }
     string? traceparent = traceContext[TRACEPARENT];
-    if traceparent is string
-            && batchBytes + traced * traceAttributeSize(TRACEPARENT, traceparent) <= MAX_MESSAGE_BYTES {
-        return {[TRACEPARENT]: traceparent};
+    if traceparent is string {
+        map<string> traceparentOnly = {[TRACEPARENT]: traceparent};
+        if batchBytes + batchInjectionBytes(entries, traceparentOnly) <= MAX_MESSAGE_BYTES {
+            return traceparentOnly;
+        }
     }
     return {};
+}
+
+// The bytes the trace context adds to the batch: for each message, what withTraceContext adds to it, so the
+// application's own traceparent, the attribute count and the size of each message are applied as they will be.
+// A JSON message gets nothing.
+isolated function batchInjectionBytes(PublishBatchRequestEntry[] entries, map<string> traceContext) returns int {
+    int added = 0;
+    foreach PublishBatchRequestEntry entry in entries {
+        Message message = entry.message;
+        if message is string {
+            map<MessageAttributeValue>? attributes = entry.attributes;
+            added += attributesSize(withTraceContext(attributes, traceContext, messageSize(message)))
+                - attributesSize(attributes);
+        }
+    }
+    return added;
 }
 
 isolated function traceAttributeSize(string name, string value) returns int =>
