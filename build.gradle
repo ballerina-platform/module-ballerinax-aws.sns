@@ -64,11 +64,13 @@ def moduleVersion = project.version.replace("-SNAPSHOT", "")
 
 if (tasks.names.contains('build')) {
     tasks.named('build') {
+        dependsOn(':aws.sns-native:build')
         dependsOn(':aws.sns-ballerina:build')
         dependsOn(':aws.sns-examples:build')
     }
 } else {
     tasks.register('build') {
+        dependsOn(':aws.sns-native:build')
         dependsOn(':aws.sns-ballerina:build')
         dependsOn(':aws.sns-examples:build')
     }

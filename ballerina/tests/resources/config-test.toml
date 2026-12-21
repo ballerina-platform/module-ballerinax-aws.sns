@@ -1,0 +1,11 @@
+# Configuration of the tests. The build copies this file to tests/Config.toml before running the tests when there
+# is no tests/Config.toml yet; one that is there already is never overwritten. To run `bal test` outside Gradle, run
+# the Gradle tests once first, or add the block below to your own tests/Config.toml.
+#
+# AWS credentials are not kept here: the tests read them from the environment (see tests/README.md).
+
+[ballerina.observe]
+metricsEnabled = true
+metricsReporter = "none"
+tracingEnabled = true
+tracingProvider = "mock"

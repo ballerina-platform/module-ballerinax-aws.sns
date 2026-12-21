@@ -53,6 +53,7 @@ public isolated client class Client {
 
         self.amazonSNSClient = check new (baseURL, httpClientConfig);
         self.credentialProvider = check new (config.auth);
+        attachObserver(self, baseURL);
     }
 
     # Creates a topic to which notifications can be published. This action is idempotent, so if the requester already 
@@ -89,8 +90,8 @@ public isolated client class Client {
             setTags(parameters, tags);
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return (check response.CreateTopicResponse.CreateTopicResult.TopicArn).toString();
@@ -109,15 +110,16 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("DeleteTopic");
         parameters["TopicArn"] = topicArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     }
 
     # Returns the topics ARNs that are owned by the AWS account.
     # 
     # + return - A stream of topic ARNs
     isolated remote function listTopics() returns stream<string, Error?> {
-        TopicStream topicsStreamObject = new (self.amazonSNSClient, self.generateRequest);
+        observeCall(self, {});
+        TopicStream topicsStreamObject = new (self.send, self.generateRequest);
         stream<string, Error?> topicsStream = new (topicsStreamObject);
         return topicsStream;
     }
@@ -130,8 +132,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("GetTopicAttributes");
         parameters["TopicArn"] = topicArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             json attributes = check response.GetTopicAttributesResponse.GetTopicAttributesResult.Attributes;
@@ -156,8 +158,8 @@ public isolated client class Client {
         parameters["AttributeName"] = attributeName;
         parameters["AttributeValue"] = value.toString();
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     }
 
     # Publishes a message to an SNS topic, a phone number, or a mobile platform endpoint.
@@ -181,8 +183,17 @@ public isolated client class Client {
     isolated remote function publish(string target, Message message, TargetType targetType = TOPIC, 
     map<MessageAttributeValue>? attributes = (), string? deduplicationId = (), string? groupId = ())
         returns PublishMessageResponse|Error {
-        _ = check validatePublishParameters(target, targetType, groupId);
         map<string> parameters = initiateRequest("Publish");
+        PublishMessageResponse|Error response = self.publishMessage(parameters, target, message, targetType,
+            attributes, deduplicationId, groupId);
+        observePublished(self, target, targetType, parameters, response);
+        return response;
+    };
+
+    private isolated function publishMessage(map<string> parameters, string target, Message message,
+            TargetType targetType, map<MessageAttributeValue>? attributes, string? deduplicationId, string? groupId)
+        returns PublishMessageResponse|Error {
+        _ = check validatePublishParameters(target, targetType, groupId);
 
         if targetType == TOPIC {
             parameters["TopicArn"] = target;
@@ -213,12 +224,16 @@ public isolated client class Client {
             parameters["MessageGroupId"] = groupId;
         }
 
-        if attributes is map<MessageAttributeValue> {
-            check setMessageAttributes(parameters, attributes);
+        // Only a topic has subscribers that can continue the trace; SMS and push recipients cannot. Amazon SNS does
+        // not deliver the attributes of a message whose structure is JSON.
+        map<MessageAttributeValue>? messageAttributes = targetType == TOPIC && message is string
+            ? withTraceContext(attributes, traceContext(), messageSize(message)) : attributes;
+        if messageAttributes is map<MessageAttributeValue> {
+            check setMessageAttributes(parameters, messageAttributes);
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             PublishMessageResponse publishMessageResponse = {
@@ -244,12 +259,19 @@ public isolated client class Client {
     isolated remote function publishBatch(string topicArn, PublishBatchRequestEntry[] entries) 
         returns PublishBatchResponse|Error {
         map<string> parameters = initiateRequest("PublishBatch");
+        PublishBatchResponse|Error response = self.publishMessages(parameters, topicArn, entries);
+        observeBatchPublished(self, topicArn, entries.length(), parameters, response);
+        return response;
+    };
+
+    private isolated function publishMessages(map<string> parameters, string topicArn,
+            PublishBatchRequestEntry[] entries) returns PublishBatchResponse|Error {
         parameters["TopicArn"] = topicArn;
 
-        check setPublishBatchEntries(parameters, entries);
+        check setPublishBatchEntries(parameters, entries, batchTraceContext(entries, traceContext()));
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             PublishBatchResponse publishBatchResponse = {
@@ -318,8 +340,8 @@ public isolated client class Client {
             setAttributes(parameters, formattedSubscriptionsAttributes);
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return (check response.SubscribeResponse.SubscribeResult.SubscriptionArn).toString();
@@ -347,8 +369,8 @@ public isolated client class Client {
             parameters["AuthenticateOnUnsubscribe"] = authenticateOnUnsubscribe.toString();
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return (check response.ConfirmSubscriptionResponse.ConfirmSubscriptionResult.SubscriptionArn).toString();
@@ -362,7 +384,8 @@ public isolated client class Client {
     # + topicArn - The ARN of the topic for which you wish list the subscriptions
     # + return - A stream of `Subscription` records
     isolated remote function listSubscriptions(string? topicArn = ()) returns stream<Subscription, Error?> {
-        SubscriptionStream subscriptionsStreamObject = new (self.amazonSNSClient, self.generateRequest, topicArn);
+        observeCall(self, topicArn is string ? {TopicArn: topicArn} : {});
+        SubscriptionStream subscriptionsStreamObject = new (self.send, self.generateRequest, topicArn);
         stream<Subscription, Error?> subscriptionsStream = new (subscriptionsStreamObject);
         return subscriptionsStream;
     } 
@@ -375,8 +398,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("GetSubscriptionAttributes");
         parameters["SubscriptionArn"] = subscriptionArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             json attributes = 
@@ -402,8 +425,8 @@ public isolated client class Client {
         parameters["AttributeName"] = attributeName.toString();
         parameters["AttributeValue"] = value.toString();
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Deletes a subscription. If the subscription requires authentication for deletion, only the owner of the 
@@ -417,8 +440,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("Unsubscribe");
         parameters["SubscriptionArn"] = subscriptionArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Creates a platform application object for one of the supported push notification services. You must specify 
@@ -458,8 +481,8 @@ public isolated client class Client {
         record {} formattedPlatformApplicationAttributes = check formatAttributes(attributesRecord);
         setAttributes(parameters, formattedPlatformApplicationAttributes);
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return (check response.CreatePlatformApplicationResponse.CreatePlatformApplicationResult
@@ -473,7 +496,8 @@ public isolated client class Client {
     # 
     # + return - A stream of `PlatformApplication` records
     isolated remote function listPlatformApplications() returns stream<PlatformApplication, Error?> {
-        PlatformApplicationStream platformApplicationsStreamObject = new (self.amazonSNSClient, self.generateRequest);
+        observeCall(self, {});
+        PlatformApplicationStream platformApplicationsStreamObject = new (self.send, self.generateRequest);
         stream<PlatformApplication, Error?> platformApplicationsStream = new (platformApplicationsStreamObject);
         return platformApplicationsStream;
     };
@@ -487,8 +511,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("GetPlatformApplicationAttributes");
         parameters["PlatformApplicationArn"] = platformApplicationArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             json attributes =
@@ -513,8 +537,8 @@ public isolated client class Client {
         record {} formattedPlatformApplicationAttributes = check formatAttributes(attributes);
         setAttributes(parameters, formattedPlatformApplicationAttributes);
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Deletes a platform application object for one of the supported push notification services.
@@ -525,8 +549,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("DeletePlatformApplication");
         parameters["PlatformApplicationArn"] = platformApplicationArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Creates an endpoint for a device and mobile app on one of the supported push notification services. This action is
@@ -554,8 +578,8 @@ public isolated client class Client {
             setAttributes(parameters, formattedTopicAttributes);
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return (check response.CreatePlatformEndpointResponse.CreatePlatformEndpointResult.EndpointArn).toString();
@@ -570,7 +594,8 @@ public isolated client class Client {
     # + return - A stream of `Endpoint` records
     isolated remote function listEndpoints(string platformApplicationArn) 
         returns stream<Endpoint, Error?> {
-        EndpointStream endpointsStreamObject = new (self.amazonSNSClient, self.generateRequest, platformApplicationArn);
+        observeCall(self, {PlatformApplicationArn: platformApplicationArn});
+        EndpointStream endpointsStreamObject = new (self.send, self.generateRequest, platformApplicationArn);
         stream<Endpoint, Error?> endpointsStream = new (endpointsStreamObject);
         return endpointsStream;
     };
@@ -583,8 +608,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("GetEndpointAttributes");
         parameters["EndpointArn"] = endpointArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             json attributes = check response.GetEndpointAttributesResponse.GetEndpointAttributesResult.Attributes;
@@ -607,8 +632,8 @@ public isolated client class Client {
         record {} formattedPlatformApplicationAttributes = check formatAttributes(attributes);
         setAttributes(parameters, formattedPlatformApplicationAttributes);
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Deletes a platform application endpoint. This action is idempotent. When you delete an endpoint that is also 
@@ -620,8 +645,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("DeleteEndpoint");
         parameters["EndpointArn"] = endpointArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Adds a destination phone number to an AWS account in the SMS sandbox and sends a one-time password (OTP) to that 
@@ -638,8 +663,8 @@ public isolated client class Client {
             parameters["LanguageCode"] = languageCode.toString();
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Verifies a destination phone number with a one-time password (OTP) for the calling AWS account.
@@ -652,8 +677,8 @@ public isolated client class Client {
         parameters["PhoneNumber"] = phoneNumber;
         parameters["OneTimePassword"] = otp;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Retrieves the current verified and pending destination phone numbers in the SMS sandbox.
@@ -661,8 +686,9 @@ public isolated client class Client {
     # + return - A stream of `SMSSandboxPhoneNumber` records
     isolated remote function listSMSSandboxPhoneNumbers() 
         returns stream<SMSSandboxPhoneNumber, Error?> {
+        observeCall(self, {});
         SMSSandboxPhoneNumberStream SMSSandboxPhoneNumberStreamObject = 
-            new (self.amazonSNSClient, self.generateRequest);
+            new (self.send, self.generateRequest);
         stream<SMSSandboxPhoneNumber, Error?> SMSSandboxPhoneNumberStream = new (SMSSandboxPhoneNumberStreamObject);
         return SMSSandboxPhoneNumberStream;
     };
@@ -675,8 +701,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("DeleteSMSSandboxPhoneNumber");
         parameters["PhoneNumber"] = phoneNumber;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Retrieves the SMS sandbox status for the calling AWS account in the target AWS Region.
@@ -686,8 +712,8 @@ public isolated client class Client {
     isolated remote function getSMSSandboxAccountStatus() returns boolean|Error {
         map<string> parameters = initiateRequest("GetSMSSandboxAccountStatus");
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return check 
@@ -702,8 +728,9 @@ public isolated client class Client {
     # 
     # + return - A stream of `OriginationPhoneNumber` records
     isolated remote function listOriginationNumbers() returns stream<OriginationPhoneNumber, Error?> {
+        observeCall(self, {});
         OriginationPhoneNumberStream originationPhoneNumberStreamObject =
-            new (self.amazonSNSClient, self.generateRequest);
+            new (self.send, self.generateRequest);
         stream<OriginationPhoneNumber, Error?> orignationPhoneNumberStream = new (originationPhoneNumberStreamObject);
         return orignationPhoneNumberStream;
     }
@@ -712,7 +739,8 @@ public isolated client class Client {
     # 
     # + return - A stream of phone numbers that are opted out
     isolated remote function listPhoneNumbersOptedOut() returns stream<string, Error?> {
-        OptedOutPhoneNumberStream optedOutPhoneNumberStreamObject = new (self.amazonSNSClient, self.generateRequest);
+        observeCall(self, {});
+        OptedOutPhoneNumberStream optedOutPhoneNumberStreamObject = new (self.send, self.generateRequest);
         stream<string, Error?> optedOutPhoneNumberStream = new (optedOutPhoneNumberStreamObject);
         return optedOutPhoneNumberStream;
     }
@@ -725,8 +753,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("CheckIfPhoneNumberIsOptedOut");
         parameters["phoneNumber"] = phoneNumber;
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return check
@@ -746,8 +774,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("OptInPhoneNumber");
         parameters["phoneNumber"] = phoneNumber;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Adds tags to the specified Amazon SNS topic. A new tag with a key identical to that of an existing tag overwrites 
@@ -765,8 +793,8 @@ public isolated client class Client {
         }
         setTags(parameters, tags);
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Lists the tags for the specified Amazon SNS topic.
@@ -777,8 +805,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("ListTagsForResource");
         parameters["ResourceArn"] = topicArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             json[] tags =
@@ -805,8 +833,8 @@ public isolated client class Client {
             parameters["TagKeys.member." + (i + 1).toString()] = tagKey;
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Adds a statement to a topic's access control policy, granting access for the specified AWS accounts to the \
@@ -837,8 +865,8 @@ public isolated client class Client {
             parameters["AWSAccountId.member." + (i + 1).toString()] = awsAccountId;
         }
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Removes a statement from a topic's access control policy.
@@ -851,8 +879,8 @@ public isolated client class Client {
         parameters["TopicArn"] = topicArn;
         parameters["Label"] = label;
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Adds or updates the data protection policy of the specified Amazon SNS topic.
@@ -865,8 +893,8 @@ public isolated client class Client {
         parameters["ResourceArn"] = topicArn;
         parameters["DataProtectionPolicy"] = dataProtectionPolicy.toJsonString();
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Retrieves the data protection policy for the specified Amazon SNS topic.
@@ -877,8 +905,8 @@ public isolated client class Client {
         map<string> parameters = initiateRequest("GetDataProtectionPolicy");
         parameters["ResourceArn"] = topicArn;
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             return check response.GetDataProtectionPolicyResponse.GetDataProtectionPolicyResult.DataProtectionPolicy;
@@ -897,8 +925,8 @@ public isolated client class Client {
         record {} formattedSMSAttributes = check formatAttributes(attributes);
         setAttributes(parameters, formattedSMSAttributes, true);
 
-        http:Request request = check self.generateRequest(parameters);
-        _ = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        _ = check self.send(request);
     };
 
     # Retrieves the default settings for sending SMS messages and receiving daily SMS usage reports.
@@ -908,8 +936,8 @@ public isolated client class Client {
     isolated remote function getSMSAttributes() returns SMSAttributes|Error {
         map<string> parameters = initiateRequest("GetSMSAttributes");
 
-        http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        http:Request request = check self.prepareRequest(parameters);
+        json response = check self.send(request);
 
         do {
             json attributes = check response.GetSMSAttributesResponse.GetSMSAttributesResult.attributes;
@@ -918,6 +946,20 @@ public isolated client class Client {
             return error ResponseHandleFailedError(e.message(), e);
         }
     };
+
+    // Tags the remote call running now before building its request. Streams build their requests with
+    // `generateRequest` instead, as they fetch outside the remote call.
+    private isolated function prepareRequest(map<string> parameters) returns http:Request|Error {
+        observeCall(self, parameters);
+        return self.generateRequest(parameters);
+    }
+
+    private isolated function send(http:Request request) returns json|Error {
+        json|Error response = sendRequest(self.amazonSNSClient, request);
+        // Any answer from the service, an error response included, shows that the link is up
+        observeLink(self, !(response is Error && isConnectionFailure(response)));
+        return response;
+    }
 
     private isolated function generateRequest(map<string> parameters)
     returns http:Request|Error {
@@ -977,6 +1019,7 @@ public isolated client class Client {
     #
     # + return - `()` or `sns:Error` in case of failure
     public isolated function close() returns Error? {
+        observeClosed(self);
         auth:Error? result = self.credentialProvider.close();
         if result is auth:Error {
             return error Error(result.message(), result);

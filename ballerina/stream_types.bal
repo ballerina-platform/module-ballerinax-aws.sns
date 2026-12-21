@@ -19,16 +19,16 @@ import ballerina/http;
 # Used to fetch and return a stream of SNS topics. The logic of fetching the topics is abstracted away from the user.
 class TopicStream {
 
-    private final http:Client amazonSNSClient;
+    private final (isolated function (http:Request) returns json|Error) & readonly send;
     private final (isolated function(map<string>) returns http:Request|Error) & readonly generateRequest;
 
     private string[] topics = [];
     private string? nextToken = ();
     private boolean initialized = false;
 
-    public isolated function init(http:Client amazonSNSClient, 
+    public isolated function init(isolated function (http:Request) returns json|Error send,
         isolated function (map<string>) returns http:Request|Error generateRequest) {
-        self.amazonSNSClient = amazonSNSClient;
+        self.send = send;
         self.generateRequest = generateRequest;
     }
 
@@ -39,7 +39,7 @@ class TopicStream {
         }
 
         http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        json response = check self.send(request);
 
         json|error nextToken = response.ListTopicsResponse.ListTopicsResult.NextToken;
         if nextToken is json && nextToken != () {
@@ -87,7 +87,7 @@ class TopicStream {
 # from the user.
 class SubscriptionStream {
 
-    private final http:Client amazonSNSClient;
+    private final (isolated function (http:Request) returns json|Error) & readonly send;
     private final (isolated function (map<string>) returns http:Request|Error) & readonly generateRequest;
     private final string? topicArn;
 
@@ -95,10 +95,10 @@ class SubscriptionStream {
     private string? nextToken = ();
     private boolean initialized = false;
 
-    public isolated function init(http:Client amazonSNSClient,
+    public isolated function init(isolated function (http:Request) returns json|Error send,
             isolated function (map<string>) returns http:Request|Error generateRequest,
             string? topicArn) {
-        self.amazonSNSClient = amazonSNSClient;
+        self.send = send;
         self.generateRequest = generateRequest;
         self.topicArn = topicArn;
     }
@@ -117,7 +117,7 @@ class SubscriptionStream {
         }
 
         http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        json response = check self.send(request);
 
         json|error nextToken;
         if self.topicArn is string {
@@ -185,16 +185,16 @@ class SubscriptionStream {
 # abstracted away from the user.
 class PlatformApplicationStream {
 
-    private final http:Client amazonSNSClient;
+    private final (isolated function (http:Request) returns json|Error) & readonly send;
     private final (isolated function (map<string>) returns http:Request|Error) & readonly generateRequest;
 
     private PlatformApplication[] platformApplications = [];
     private string? nextToken = ();
     private boolean initialized = false;
 
-    public isolated function init(http:Client amazonSNSClient, 
+    public isolated function init(isolated function (http:Request) returns json|Error send,
         isolated function (map<string>) returns http:Request|Error generateRequest) {
-        self.amazonSNSClient = amazonSNSClient;
+        self.send = send;
         self.generateRequest = generateRequest;
     }
 
@@ -206,7 +206,7 @@ class PlatformApplicationStream {
         }
 
         http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        json response = check self.send(request);
 
         json|error nextToken = response.ListPlatformApplicationsResponse.ListPlatformApplicationsResult.NextToken;
 
@@ -265,7 +265,7 @@ class PlatformApplicationStream {
 # user.
 class EndpointStream {
 
-    private final http:Client amazonSNSClient;
+    private final (isolated function (http:Request) returns json|Error) & readonly send;
     private final (isolated function (map<string>) returns http:Request|Error) & readonly generateRequest;
     private final string platformApplicationArn;
 
@@ -273,10 +273,10 @@ class EndpointStream {
     private string? nextToken = ();
     private boolean initialized = false;
 
-    public isolated function init(http:Client amazonSNSClient,
+    public isolated function init(isolated function (http:Request) returns json|Error send,
             isolated function (map<string>) returns http:Request|Error generateRequest, 
             string platformApplicationArn) {
-        self.amazonSNSClient = amazonSNSClient;
+        self.send = send;
         self.generateRequest = generateRequest;
         self.platformApplicationArn = platformApplicationArn;
     }
@@ -290,7 +290,7 @@ class EndpointStream {
         }
 
         http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        json response = check self.send(request);
 
         json|error nextToken = response.ListEndpointsByPlatformApplicationResponse
             .ListEndpointsByPlatformApplicationResult.NextToken;
@@ -350,16 +350,16 @@ class EndpointStream {
 # away from the user.
 class SMSSandboxPhoneNumberStream {
 
-    private final http:Client amazonSNSClient;
+    private final (isolated function (http:Request) returns json|Error) & readonly send;
     private final (isolated function (map<string>) returns http:Request|Error) & readonly generateRequest;
 
     private SMSSandboxPhoneNumber[] phoneNumbers = [];
     private string? nextToken = ();
     private boolean initialized = false;
 
-    public isolated function init(http:Client amazonSNSClient,
+    public isolated function init(isolated function (http:Request) returns json|Error send,
             isolated function (map<string>) returns http:Request|Error generateRequest) {
-        self.amazonSNSClient = amazonSNSClient;
+        self.send = send;
         self.generateRequest = generateRequest;
     }
 
@@ -371,7 +371,7 @@ class SMSSandboxPhoneNumberStream {
         }
 
         http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        json response = check self.send(request);
 
         json|error nextToken = response.ListSMSSandboxPhoneNumbersResponse.ListSMSSandboxPhoneNumbersResult.NextToken;
 
@@ -427,16 +427,16 @@ class SMSSandboxPhoneNumberStream {
 # abstracted away from the user.
 class OriginationPhoneNumberStream {
 
-    private final http:Client amazonSNSClient;
+    private final (isolated function (http:Request) returns json|Error) & readonly send;
     private final (isolated function (map<string>) returns http:Request|Error) & readonly generateRequest;
 
     private OriginationPhoneNumber[] phoneNumbers = [];
     private string? nextToken = ();
     private boolean initialized = false;
 
-    public isolated function init(http:Client amazonSNSClient,
+    public isolated function init(isolated function (http:Request) returns json|Error send,
             isolated function (map<string>) returns http:Request|Error generateRequest) {
-        self.amazonSNSClient = amazonSNSClient;
+        self.send = send;
         self.generateRequest = generateRequest;
     }
 
@@ -448,7 +448,7 @@ class OriginationPhoneNumberStream {
         }
 
         http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        json response = check self.send(request);
 
         json|error nextToken = response.ListOriginationNumbersResponse.ListOriginationNumbersResult.NextToken;
 
@@ -501,16 +501,16 @@ class OriginationPhoneNumberStream {
 # abstracted away from the user.
 class OptedOutPhoneNumberStream {
 
-    private final http:Client amazonSNSClient;
+    private final (isolated function (http:Request) returns json|Error) & readonly send;
     private final (isolated function (map<string>) returns http:Request|Error) & readonly generateRequest;
 
     private string[] phoneNumbers = [];
     private string? nextToken = ();
     private boolean initialized = false;
 
-    public isolated function init(http:Client amazonSNSClient,
+    public isolated function init(isolated function (http:Request) returns json|Error send,
             isolated function (map<string>) returns http:Request|Error generateRequest) {
-        self.amazonSNSClient = amazonSNSClient;
+        self.send = send;
         self.generateRequest = generateRequest;
     }
 
@@ -521,7 +521,7 @@ class OptedOutPhoneNumberStream {
         }
 
         http:Request request = check self.generateRequest(parameters);
-        json response = check sendRequest(self.amazonSNSClient, request);
+        json response = check self.send(request);
 
         json|error nextToken = response.ListPhoneNumbersOptedOutResponse.ListPhoneNumbersOptedOutResult.nextToken;
         if nextToken is json && nextToken != () {

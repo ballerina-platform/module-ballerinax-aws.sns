@@ -5,6 +5,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## Unreleased
 
+### Added
+- Observability following the Observability Standard for Event Integrations, active when the application
+  enables Ballerina metrics or tracing:
+  - `event_total{event.stage="published"}` counts every message of `publish` and `publishBatch` once, with
+    `event.outcome` `success` or `failure`; a message a batch refuses counts as a failure on its own.
+  - `event_bytes_transferred_total{direction="outbound"}` counts the payload bytes of the accepted messages.
+  - `event_links_active` shows whether the client reaches its Amazon SNS endpoint: up once the service
+    answers any call (list streams included), down when the connection cannot be made or secured, breaks
+    before an answer, or no answer comes in time, and down after `close()`.
+  - The runtime's metrics and spans of every client call carry the `module`, `protocol`, `type` and
+    `destination.template` tags, and `host`, the name of the machine the application runs on.
+    `destination.template` is the topic name, `app/<platform>/<name>`, `endpoint/<platform>/<application>`
+    or `phone_number`; a phone number never reaches a tag.
+  - `publish` and `publishBatch` spans carry `destination.name`, `event.id`, `event.size`, `event.key`
+    (message group), `event.position` (sequence number) and `event.batch_size`.
+  - A message published to a topic carries the W3C trace context (`traceparent`, `tracestate`, `baggage`) of
+    its publish span as message attributes, so subscribers can continue the trace. An attribute the application
+    set wins. Nothing is added to a message whose structure is JSON (a `MessageRecord`), as Amazon SNS does not
+    deliver its attributes, nor when the message would have more than ten attributes or a message or batch would
+    grow past the default 256 KiB limit.
+
+## [4.0.1] - 2026-07-31
+
 This release revamps the connector's authentication and region configuration to use the shared
 [`ballerinax/aws`](https://github.com/ballerina-platform/module-ballerinax-aws) package, so that all AWS
 connectors share a single, consistent credential model.

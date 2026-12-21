@@ -54,10 +54,39 @@ def stripBallerinaExtensionVersion(String extVersion) {
 ballerina {
     packageOrganization = packageOrg
     module = packageName
-    testCoverageParam = "--code-coverage --coverage-format=xml --excludes=\"modules/oas/**\""
+    // --includes replaces the default, so it names this package's own classes (ballerinax/aws.sns) as well as the
+    // native ones, and not those of its dependencies
+    testCoverageParam = "--code-coverage --coverage-format=xml --excludes=\"modules/oas/**\" " +
+            "--includes=io.ballerina.lib.aws.sns.*:ballerinax.aws*sns*"
     connector = true
     langVersion = ballerinaLangVersion
-    platform = "any"
+    platform = "java21"
+}
+
+// The mock tracer cannot return spans in a GraalVM native image, so the tests that read spans run on the JVM only.
+if (project.hasProperty('balGraalVMTest')) {
+    def disabledGroups = [project.findProperty('disable'), 'observability-spans'].findAll { it }.join(',')
+    project.ext.set('disable', disabledGroups)
+}
+
+// The tests run with observability on. tests/Config.toml is git-ignored, as it may hold AWS credentials, so the
+// build writes it from tests/resources/config-test.toml when it is missing. A Config.toml that is there already is
+// never overwritten, whoever wrote it, so settings and credentials added to it are kept.
+tasks.register('copyTestConfig') {
+    description = 'Copies the test configuration to tests/Config.toml, from which bal test reads it.'
+    def source = file("${project.projectDir}/tests/resources/config-test.toml")
+    def target = file("${project.projectDir}/tests/Config.toml")
+    inputs.file(source)
+    outputs.file(target)
+    doLast {
+        if (!target.exists()) {
+            target.text = source.text
+        } else if (target.text != source.text) {
+            logger.warn("tests/Config.toml differs from tests/resources/config-test.toml and is left as it is. " +
+                    "The observability tests need its [ballerina.observe] block; delete tests/Config.toml to " +
+                    "have the build write it again.")
+        }
+    }
 }
 
 task updateTomlFiles {
@@ -86,5 +115,8 @@ clean {
     delete 'build'
 }
 
+build.dependsOn ":aws.sns-native:build"
+test.dependsOn ":aws.sns-native:build"
+test.dependsOn "copyTestConfig"
 publishToMavenLocal.dependsOn build
 publish.dependsOn build

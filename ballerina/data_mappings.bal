@@ -76,7 +76,8 @@ isolated function setMessageAttributes(map<string> parameters, map<MessageAttrib
     }
 }
 
-isolated function setPublishBatchEntries(map<string> parameters, PublishBatchRequestEntry[] entries) returns Error? {
+isolated function setPublishBatchEntries(map<string> parameters, PublishBatchRequestEntry[] entries,
+        map<string> traceContext = {}) returns Error? {
     int i = 1;
     foreach PublishBatchRequestEntry entry in entries {
         if entry.id is string {
@@ -109,8 +110,12 @@ isolated function setPublishBatchEntries(map<string> parameters, PublishBatchReq
             parameters["PublishBatchRequestEntries.member." + i.toString() + ".MessageGroupId"] = <string>entry.groupId;
         }
 
-        if entry.attributes is map<MessageAttributeValue> {
-            check setMessageAttributes(parameters, <map<MessageAttributeValue>>entry.attributes,
+        // Amazon SNS does not deliver the attributes of a message whose structure is JSON
+        Message message = entry.message;
+        map<MessageAttributeValue>? attributes = message is string
+            ? withTraceContext(entry.attributes, traceContext, messageSize(message)) : entry.attributes;
+        if attributes is map<MessageAttributeValue> {
+            check setMessageAttributes(parameters, attributes,
                 "PublishBatchRequestEntries.member." + i.toString() + ".");
         }
 
