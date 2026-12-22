@@ -101,7 +101,7 @@ sns:Client snsClient = check new ({
 
 ### Proxy, TLS, timeout, retry and pool settings
 
-The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` fields of `ConnectionConfig` apply to the connector's own HTTP client. With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, they also apply to the credential provider, which makes its own HTTP calls to STS or IAM Identity Center. Other `auth` options, including `auth:DEFAULT_CREDENTIALS`, make no calls with these settings. For example, behind a TLS-inspecting proxy:
+The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` fields of `ConnectionConfig` apply to the connector's own HTTP client. With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, they also apply, unless `credentialProviderConfig` is set, to the credential provider, which makes its own HTTP calls to STS or IAM Identity Center. Other `auth` options, including `auth:DEFAULT_CREDENTIALS`, make no calls with these settings. For example, behind a TLS-inspecting proxy:
 
 ```ballerina
 sns:Client amazonSNSClient = check new ({
@@ -117,9 +117,9 @@ sns:Client amazonSNSClient = check new ({
 
 The `secureSocket` fields `enable`, `cert`, `key` and `verifyHostName`, the `retryConfig` fields `count`, `interval`, `maxWaitInterval` and `statusCodes`, and the `poolConfig` fields `maxActiveConnections`, `waitTime` and `minEvictableIdleTime` carry over. `secureSocket.protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout` and `retryConfig.backOffFactor` apply only to the connector's HTTP client, and so do all other HTTP fields. Only non-default values are passed on: a `timeout` of 30, the default pool `waitTime` and `minEvictableIdleTime`, a timeout, wait time or idle time below 0.001 seconds, an unlimited pool and a retry `interval` or `maxWaitInterval` below one nanosecond are left unset, so the credential provider keeps its defaults. A `retryConfig.count` above 100 is lowered to 100 for the provider, a `count` of 0 or below drops its retry settings (so it keeps its default retries), status codes outside 100 to 599 are dropped, a proxy `password` without a `userName` is not passed on, and a positive `maxWaitInterval` below the `interval` is raised to it. For the provider, `statusCodes` are retried in addition to the AWS SDK's default retryable errors, while the connector's HTTP client retries only the listed codes. The provider reads `secureSocket.key.keyFile` only in PKCS#8 format; convert an older PKCS#1 key with `openssl pkcs8 -topk8`. An invalid proxy port or a missing certificate file still fails the initialization.
 
-To give the credential provider other settings than the connector's HTTP client, set `credentialProviderConfig` (an `aws:ClientConfig`, with `ballerinax/aws` types such as `aws:ProxyConfig`). When it is set, the credential provider uses it as given instead of the settings above, with no field-by-field merge: a field left out gets the AWS SDK default, and `{}` means no proxy, TLS or other overrides. Use it when the STS or IAM Identity Center calls need another route, CA or timeout than SNS, for example STS through a VPC endpoint while SNS goes through a proxy. It is ignored for other `auth` options.
+To give the credential provider other settings than the connector's HTTP client, set `credentialProviderConfig` (an `aws:ClientConfig`, with `ballerinax/aws` types such as `aws:ProxyConfig`). When it is set, the credential provider uses it as given instead of the settings above, with no field-by-field merge: a field left out gets the AWS SDK default, and `{}` means no proxy, TLS or other overrides. Use it when the STS or IAM Identity Center calls need another route, CA or timeout than SNS, for example STS through a VPC endpoint while SNS goes through a proxy. It is validated at init for every `auth` option, so an invalid value fails the initialization, but only the three options above use it.
 
-Setting `secureSocket.enable` to `false` turns off all certificate checks, and setting `secureSocket.verifyHostName` to `false` skips only the host name check (the certificate must still be trusted). Either applies to the service and to the credential calls alike. Use them only for local development and testing.
+Setting `secureSocket.enable` to `false` turns off all certificate checks, and setting `secureSocket.verifyHostName` to `false` skips only the host name check (the certificate must still be trusted). Use them only for local development and testing.
 
 ## Examples
 
@@ -151,7 +151,7 @@ This repository only contains the source code for the package.
 
    > **Note:** After installation, remember to set the `JAVA_HOME` environment variable to the directory where JDK was installed.
 
-2. Download and install [Ballerina Swan Lake](https://ballerina.io/) Update 13 (2201.13.0) or later.
+2. Download and install [Ballerina Swan Lake](https://ballerina.io/).
 
 3. Download and install [Docker](https://www.docker.com/get-started).
 

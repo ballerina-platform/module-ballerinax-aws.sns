@@ -582,7 +582,7 @@ public type ConnectionConfig record {|
     aws:EndpointConfig endpoint?;
     # Client settings for the STS and SSO calls of the credential provider, with `auth:AssumeRoleConfig`,
     # `auth:WebIdentityConfig` or `auth:SsoAuthConfig`. When set, they are used as given instead of the settings
-    # translated from the HTTP fields below. Ignored for other `auth` options
+    # translated from the HTTP fields below. Validated at init for every `auth` option, but only used by those three
     aws:ClientConfig credentialProviderConfig?;
     # The HTTP version understood by the client
     http:HttpVersion httpVersion = http:HTTP_2_0;
@@ -591,14 +591,15 @@ public type ConnectionConfig record {|
     # Configurations related to HTTP/2 protocol
     http:ClientHttp2Settings http2Settings = {};
     # The maximum time to wait (in seconds) for a response before closing the connection
-    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider
+    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider (unless `credentialProviderConfig` is set)
+    # Keep in sync with `DEFAULT_TIMEOUT` in `client_config.bal`, which must have the same value
     decimal timeout = 30;
     # The choice of setting `forwarded`/`x-forwarded` header
     string forwarded = "disable";
     # Configurations associated with Redirection
     http:FollowRedirects followRedirects?;
     # Configurations associated with request pooling
-    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider
+    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider (unless `credentialProviderConfig` is set)
     http:PoolConfiguration poolConfig?;
     # HTTP caching related configurations
     http:CacheConfig cache = {};
@@ -607,17 +608,17 @@ public type ConnectionConfig record {|
     # Configurations associated with the behaviour of the Circuit Breaker
     http:CircuitBreakerConfig circuitBreaker?;
     # Configurations associated with retrying
-    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider
+    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider (unless `credentialProviderConfig` is set)
     http:RetryConfig retryConfig?;
     # Configurations associated with cookies
     http:CookieConfig cookieConfig?;
     # Configurations associated with inbound response size limits
     http:ResponseLimitConfigs responseLimits = {};
     # SSL/TLS-related options
-    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider
+    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider (unless `credentialProviderConfig` is set)
     http:ClientSecureSocket secureSocket?;
     # Proxy server related options
-    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider
+    # With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, also used by the credential provider (unless `credentialProviderConfig` is set)
     http:ProxyConfig proxy?;
     # Provides settings related to client socket configuration
     http:ClientSocketConfig socketConfig = {};

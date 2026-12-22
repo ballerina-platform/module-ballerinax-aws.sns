@@ -3,11 +3,11 @@ This file contains all the notable changes done to the Ballerina AWS SNS package
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.1.0] - Unreleased
+## Unreleased
 
 ### Added
 - With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, the `proxy`, `secureSocket`,
-  `timeout`, `retryConfig` and `poolConfig` settings of `ConnectionConfig` now also apply to the credential provider's
+  `timeout`, `retryConfig` and `poolConfig` settings of `ConnectionConfig` now also apply, unless `credentialProviderConfig` is set, to the credential provider's
   own HTTP calls to STS and IAM Identity Center, mapped to `aws:ClientConfig`. Other `auth` options get no client
   settings. Only values that differ from the connector's defaults are passed on, so a client without these
   settings keeps the provider's defaults. The `secureSocket` fields `protocol`, `certValidation`, `ciphers`,
@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   connector's `http:Client`. For the provider, a `retryConfig.count` above 100 is lowered to 100, a `count` of 0 or
   below drops the retry settings, status codes outside 100 to 599 and a proxy `password` without a `userName` are not
   passed on, and a positive `maxWaitInterval` below the `interval` is raised to it.
-- Add `credentialProviderConfig` to `ConnectionConfig`: client settings for the STS and SSO calls of the credential provider, used as given instead of the settings translated from the HTTP fields when set
+- Add `credentialProviderConfig` to `ConnectionConfig`: client settings for the STS and SSO calls of the credential provider, used as given instead of the settings translated from the HTTP fields when set. It is validated at init for every `auth` option, but only the STS and SSO options use it
 
 ### Changed
 - With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, the STS and IAM Identity Center
