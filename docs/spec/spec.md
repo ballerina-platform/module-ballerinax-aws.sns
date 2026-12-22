@@ -94,8 +94,6 @@ With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, 
 
 To give the credential provider other settings than the connector's HTTP client, set `credentialProviderConfig` (an `aws:ClientConfig`, with `ballerinax/aws` types such as `aws:ProxyConfig`). When it is set, the credential provider uses it as given instead of the settings above, with no field-by-field merge: a field left out gets the AWS SDK default, and `{}` means no proxy, TLS or other overrides. Use it when the STS or IAM Identity Center calls need another route, CA or timeout than SNS, for example STS through a VPC endpoint while SNS goes through a proxy. It is validated at init for every `auth` option, so an invalid value fails the initialization, but only the three options above use it.
 
-This version requires Ballerina Swan Lake Update 13 (2201.13.0) or later.
-
 #### 2.2 Closing the client
 
 The `close()` method releases the resources held by the underlying credential provider, such as background credential-refresh threads and any HTTP connections opened for STS or SSO. Call it when the client is no longer needed.
