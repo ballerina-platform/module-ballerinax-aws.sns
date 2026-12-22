@@ -52,8 +52,12 @@ public isolated client class Client {
         }
 
         self.amazonSNSClient = check new (baseURL, httpClientConfig);
-        self.credentialProvider = usesClientSettings(config.auth)
-            ? check new (config.auth, config.credentialProviderConfig ?: toAwsClientConfig(config))
+        // An explicit `credentialProviderConfig` is validated for every `auth` option, as in aws.s3, and is only used by
+        // those that make STS or SSO calls. The settings translated from the connection are passed only to those
+        aws:ClientConfig? providerConfig = config.credentialProviderConfig;
+        self.credentialProvider = providerConfig is aws:ClientConfig
+            ? check new (config.auth, providerConfig)
+            : usesClientSettings(config.auth) ? check new (config.auth, toAwsClientConfig(config))
             : check new (config.auth);
     }
 

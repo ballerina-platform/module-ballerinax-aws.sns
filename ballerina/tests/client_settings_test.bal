@@ -452,8 +452,14 @@ isolated function testInvalidCredentialProviderConfigFailsAtInit() {
 }
 
 @test:Config {groups: [CLIENT_SETTINGS_GROUP]}
-isolated function testCredentialProviderConfigIsIgnoredForStaticCredentials() returns error? {
-    // Static credentials make no STS calls, so the override is not used (not even validated)
-    Client cpcClient = check new ({auth: staticAuthConfig(), credentialProviderConfig: {timeout: 0}});
+isolated function testInvalidCredentialProviderConfigFailsAtInitForStaticCredentials() {
+    // Static credentials make no STS calls and do not use the override, but it is still validated, as in aws.s3
+    Client|error result = new ({auth: staticAuthConfig(), credentialProviderConfig: {timeout: 0}});
+    test:assertTrue(result is error, "an invalid credentialProviderConfig must fail at init for any auth option");
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testValidCredentialProviderConfigWithStaticCredentials() returns error? {
+    Client cpcClient = check new ({auth: staticAuthConfig(), credentialProviderConfig: {timeout: 10}});
     check cpcClient.close();
 }
