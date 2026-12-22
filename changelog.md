@@ -5,6 +5,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## Unreleased
 
+### Added
+- With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, the `proxy`, `secureSocket`,
+  `timeout`, `retryConfig` and `poolConfig` settings of `ConnectionConfig` now also apply, unless `credentialProviderConfig` is set, to the credential provider's
+  own HTTP calls to STS and IAM Identity Center, mapped to `aws:ClientConfig`. Other `auth` options get no client
+  settings. Only values that differ from the connector's defaults are passed on, so a client without these
+  settings keeps the provider's defaults. The `secureSocket` fields `protocol`, `certValidation`, `ciphers`,
+  `shareSession`, `handshakeTimeout` and `sessionTimeout`, and `retryConfig.backOffFactor`, apply only to the
+  connector's `http:Client`. For the provider, a `retryConfig.count` above 100 is lowered to 100, a `count` of 0 or
+  below drops the retry settings, status codes outside 100 to 599 and a proxy `password` without a `userName` are not
+  passed on, and a positive `maxWaitInterval` below the `interval` is raised to it.
+- Add `credentialProviderConfig` to `ConnectionConfig`: client settings for the STS and SSO calls of the credential provider, used as given instead of the settings translated from the HTTP fields when set. It is validated at init for every `auth` option, but only the STS and SSO options use it
+
+### Changed
+- With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, the STS and IAM Identity Center
+  calls of the credential provider now go through the configured proxy and use the configured TLS settings, which they
+  previously ignored. The provider accepts a `secureSocket.key.keyFile` only in PKCS#8 format, so an mTLS setup with an
+  older PKCS#1 key needs the key converted (`openssl pkcs8 -topk8`).
+- The package now requires Ballerina Swan Lake Update 13 (`2201.13.0`) or later and `ballerinax/aws` 1.2.2, which bundles the
+  `commons-codec` jar that the credential provider's HTTP client needs for proxy basic authentication.
+
+## [4.0.0] - 2026-07-31
+
 This release revamps the connector's authentication and region configuration to use the shared
 [`ballerinax/aws`](https://github.com/ballerina-platform/module-ballerinax-aws) package, so that all AWS
 connectors share a single, consistent credential model.

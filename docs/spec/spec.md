@@ -3,7 +3,7 @@
 _Owners_: @kaneeldias \
 _Reviewers_: @daneshk \
 _Created_: 2023/11/15 \
-_Updated_: 2026/07/24 \
+_Updated_: 2026/12/11 \
 _Edition_: Swan Lake
 
 ## Introduction
@@ -89,6 +89,10 @@ sns:ConnectionConfig config = {
 An optional `endpoint` field (`aws:EndpointConfig`) selects FIPS/dualstack variants or overrides the endpoint entirely (e.g., LocalStack or a VPC interface endpoint).
 
 The `sns:Client` uses an `http:Client` as its underlying implementation. You can configure this `http:Client` by providing the additional HTTP fields of `sns:ConnectionConfig` during the `sns:Client` initialization.
+
+With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, the `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` fields also apply, unless `credentialProviderConfig` is set, to the credential provider (`auth:CredentialProvider` of `ballerinax/aws.auth`), which makes its own HTTP calls to STS (assume-role, web identity) or IAM Identity Center (SSO). Other `auth` options, including `auth:DEFAULT_CREDENTIALS`, get no client settings, so these values cannot make their initialization fail. The connector maps them to an `aws:ClientConfig` (`ballerinax/aws` 1.2.2) field by field: `proxy` (`host`, `port`, `userName`, `password`), `secureSocket` (`enable`, `cert`, `key`, `verifyHostName`), `timeout`, `retryConfig` (`count`, `interval`, `maxWaitInterval`, `statusCodes`) and `poolConfig` (`maxActiveConnections`, `waitTime`, `minEvictableIdleTime`). `secureSocket.protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout` and `retryConfig.backOffFactor` apply only to the `http:Client`. Only non-default values are passed on: a `timeout` of 30, the default pool `waitTime` and `minEvictableIdleTime`, a timeout, wait time or idle time below 0.001 seconds, an unlimited pool (`maxActiveConnections` of 0 or less) and a retry `interval` or `maxWaitInterval` below one nanosecond are left unset, so the provider keeps its defaults. A `retryConfig.count` above 100 is lowered to 100 for the provider, a `count` of 0 or below drops its retry settings (so it keeps its default retries), status codes outside 100 to 599 are dropped, a proxy `password` without a `userName` is not passed on, and a positive `maxWaitInterval` below the `interval` is raised to it. For the provider, `statusCodes` are retried in addition to the AWS SDK's default retryable errors, while the connector's HTTP client retries only the listed codes. The provider reads `secureSocket.key.keyFile` only in PKCS#8 format; convert an older PKCS#1 key with `openssl pkcs8 -topk8`. The provider still validates the proxy and TLS values at initialization, so an invalid proxy port or a missing certificate file makes `init` return its error. Setting `secureSocket.enable` to `false` (which turns off all certificate checks) or `secureSocket.verifyHostName` to `false` (which skips only the host name check) applies to the credential calls as well, unless `credentialProviderConfig` is set.
+
+To give the credential provider other settings than the connector's HTTP client, set `credentialProviderConfig` (an `aws:ClientConfig`, with `ballerinax/aws` types such as `aws:ProxyConfig`). When it is set, the credential provider uses it as given instead of the settings above, with no field-by-field merge: a field left out gets the AWS SDK default, and `{}` means no proxy, TLS or other overrides. Use it when the STS or IAM Identity Center calls need another route, CA or timeout than SNS, for example STS through a VPC endpoint while SNS goes through a proxy. It is validated at init for every `auth` option, so an invalid value fails the initialization, but only the three options above use it.
 
 #### 2.2 Closing the client
 
